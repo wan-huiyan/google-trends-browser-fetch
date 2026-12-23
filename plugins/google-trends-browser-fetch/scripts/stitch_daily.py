@@ -63,6 +63,8 @@ def load_trends_csv(path: str, dayfirst: bool = False) -> pd.DataFrame:
             df[col] = pd.to_numeric(df[col].str.replace("<1", "0.5", regex=False), errors="coerce")
         # "TERM: (Country)" -> "TERM"
         df.columns = [c.split(":")[0].strip() for c in df.columns]
+        # pytrends exports add a True/False flag, not a search term
+        df = df.drop(columns=[c for c in df.columns if c.lower() == "ispartial"])
         if df.empty or not len(df.columns):
             break
         if df.index.duplicated().any():
@@ -103,6 +105,7 @@ def stitch(chunks: list[pd.DataFrame]) -> tuple[pd.DataFrame, dict]:
             ratio = float(np.median(a[mask] / b[mask]))
             # `so_far` is already on the first file's scale, so this one ratio
             # is the whole correction. Do not multiply earlier ratios in again.
+            # (Fix first made by @kate-wheatley in the Cloud Run copy.)
             curr[t] = curr[t] * ratio
             ratios[t].append(ratio)
             both = curr.loc[overlap, t][mask]

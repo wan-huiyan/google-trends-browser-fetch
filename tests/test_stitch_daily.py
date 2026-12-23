@@ -128,6 +128,13 @@ class Command(unittest.TestCase):
         frame = stitch_daily.load_trends_csv(str(path))
         self.assertEqual(list(frame["rare"]), [0.5, 3.0])
 
+    def test_pytrends_partial_flag_is_not_a_term(self):
+        path = self.dir / "pytrends.csv"
+        path.write_text("date,shoes,isPartial\n2025-01-01,40,False\n2025-01-02,55,True\n")
+        frame = stitch_daily.load_trends_csv(str(path))
+        self.assertEqual(list(frame.columns), ["shoes"])
+        self.assertEqual(list(frame["shoes"]), [40, 55])
+
     def test_no_files_and_no_plan_is_refused(self):
         self.assertEqual(self.run_main()[0], 2)
 

@@ -1,0 +1,21 @@
+$ python3 examples/compare.py
+SYNTHETIC data with a known answer, 20 random series of 364 days in overlapping 75-day files.
+Error against the true daily series after one overall scale is fitted to each method.
+Sampling noise: how differently each file sees the same days, before rounding.
+
+sampling noise  method                  median   worst  script says: overlap  weekly
+0%              simple join              17.9%   38.7%
+0%              stitch_daily.py           0.4%    0.5%
+0%                + weekly reference      0.4%    0.5%                  0.3%    0.5%
+                stitched beat the simple join on 20 of 20 series
+
+5%              simple join              18.1%   42.6%
+5%              stitch_daily.py           4.1%    5.7%
+5%                + weekly reference      4.1%    5.7%                  4.6%    1.8%
+                stitched beat the simple join on 20 of 20 series
+
+10%             simple join              18.0%   43.6%
+10%             stitch_daily.py           8.1%   11.6%
+10%               + weekly reference      8.1%   11.6%                  9.0%    3.4%
+                stitched beat the simple join on 20 of 20 series
+

@@ -617,15 +617,15 @@ def parse_combined_queries_csv(
     Real export format (no column-header row — section labels act as delimiters)::
 
         Category: All categories
-        "brake discs: (2/7/26 - 5/7/26, United Kingdom)"
+        "running shoes: (2/7/26 - 5/7/26, United Kingdom)"
 
         RISING                  ← optional; absent when no rising data
-        auto doc,Breakout
-        autodoc uk,Breakout
+        shoe outlet,Breakout
+        shoe outlet uk,Breakout
 
         TOP
-        brake pads,100
-        front brake discs,33
+        trail running shoes,100
+        womens running shoes,33
 
     Each non-preamble, non-section-label line is treated as ``query,value``.
     """

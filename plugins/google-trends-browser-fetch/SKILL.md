@@ -1,23 +1,38 @@
 ---
 name: google-trends-browser-fetch
-description: "Fetch Google Trends data (search interest over time) via Claude-in-Chrome browser automation, including the multi-chunk daily-resolution stitching trick for date ranges longer than 90 days. Produces calibrated daily time series with provenance files. Use this skill whenever the user wants Google Trends data, search interest data, trend_category or trend_brand_share covariates, or mentions pytrends, trends.google.com, multiTimeline.csv, or search volume for modeling. Also triggers when the user needs daily-resolution Trends beyond a 90-day window (the Google Trends UI silently downgrades to weekly for longer ranges — this skill handles the chunking + stitching). Not appropriate when the user already has a live Google Trends API credential; use that directly instead."
+description: "Join overlapping Google Trends downloads into one long daily series with an error figure, and fetch those downloads through a browser. Takes CSVs from any fetcher. Use this skill whenever the user wants Google Trends data, search interest data, trend_category or trend_brand_share covariates, or mentions pytrends, trends.google.com, multiTimeline.csv, or search volume for modeling. Also triggers when the user needs daily-resolution Trends beyond a 90-day window (the Google Trends UI silently downgrades to weekly for longer ranges; this skill handles the chunking and stitching). Not appropriate when the user already has a live Google Trends API credential; use that directly instead."
 ---
 
 # Google Trends Browser Fetch
 
-Download Google Trends search-interest data via the [Claude in Chrome](https://claude.ai/chrome) browser extension, then stitch multiple ~75-day chunks into a single calibrated daily time series.
+Google Trends gives daily values only for windows under 90 days, and scales each
+window to its own peak. This skill joins overlapping windows into one daily series
+and reports how well they fit. The CSVs can come from anywhere; browser download
+through [Claude in Chrome](https://claude.ai/chrome) is one way to get them.
+
+## Already have the CSVs?
+
+```bash
+python3 scripts/stitch_daily.py chunk_*.csv --out daily.csv
+python3 scripts/stitch_daily.py chunk_*.csv --reference-weekly weekly.csv --out daily.csv
+```
+
+Then go to [Step 5](#step-5-sanity-check). No browser needed.
 
 ## Why this skill exists
 
-`pytrends` was archived in April 2025 after Google's anti-scraping measures. The official Google Trends API launched July 2025 is alpha-gated with no guaranteed access. For most users, **browser-driven CSV export is the only reliable path** today. This skill codifies the workflow so you don't reinvent it.
-
-There's also a non-obvious wrinkle: Google Trends returns **weekly** resolution for ranges ≥90 days and **daily** for ranges <90 days. To get daily data over a longer window (e.g., 18 months) you have to download overlapping chunks and stitch them — which is fiddly because each chunk is independently normalized to its own 0-100 scale. This skill handles that.
+`pytrends` is archived. The official Google Trends API announced in July 2025 was a
+limited alpha when last checked (April 2026). Other fetchers exist (for example
+[google-trends-for-agent](https://github.com/meka-im/google-trends-for-agent)).
+Whatever fetches the data, a long daily series still has to be joined from short
+windows, each on its own 0-100 scale.
 
 ## When to use
 
 Trigger when the user wants Google Trends / search-interest data, especially:
 - As a covariate in a time-series or causal-inference model
 - For ranges longer than 90 days where daily resolution matters
+- When the user already has overlapping Trends CSVs to join
 - When `pytrends` came up and you need to explain the alternative
 
 Skip when:
@@ -60,6 +75,8 @@ Always works as a fallback. The human navigates + clicks CSV download themselves
   - **Per-site allowlist** (tighter): the first time Chrome blocks a download you'll see a small icon in the URL bar — click it and choose "Always allow trends.google.com to download multiple files"
 - Python 3.9+ with pandas and numpy for the stitching step.
 
+These prerequisites are for browser download only. Stitching needs just Python.
+
 ## Decision: weekly vs daily
 
 Ask the user (or decide from context) which is needed:
@@ -82,7 +99,7 @@ Simple single-download flow.
    ```
    - `date` takes two ISO dates separated by `%20` (URL-encoded space)
    - `geo` is an ISO country code (e.g., `GB`, `US`, `DE`) — omit for worldwide
-   - `q` takes up to 5 comparison terms, comma-separated
+   - `q` takes up to 5 comparison terms, comma-separated. Terms in one URL share one scale, which is what you want when comparing them; a rare term next to a common one gets very few distinct values. One term per URL gives each term its full 0-100 range
    - For comparison/co-normalization (e.g., brand vs category), put both terms in `q`
 
 2. Navigate and wait for the chart to render. With Claude in Chrome:
@@ -115,7 +132,7 @@ Run the helper:
 ```bash
 python scripts/plan_chunks.py --start 2024-09-29 --end 2026-03-15 \
   --chunk-days 75 --overlap-days 15 \
-  --geo GB --terms nike,running shoes \
+  --geo GB --terms "nike,running shoes" \
   > chunks.json
 ```
 
@@ -148,19 +165,24 @@ python scripts/stitch_daily.py --chunks chunks.json \
 ```
 
 The script:
-1. Loads every chunk CSV, aligns to a common date index
-2. Chain cross-normalizes via **median ratio** on each pair's overlap region (robust to outliers; preserves relative levels)
-3. Globally calibrates stitched-daily against reference-weekly using a single median-ratio scalar per term
-4. Reports stitching quality: per-term median ratio and stddev across chunk joins, plus daily-vs-weekly correlation
+1. Loads every CSV and sorts the files by first date
+2. Scales each file by the **median ratio** to the series so far on their shared days
+3. With a weekly reference, rescales once per term so that full weeks match it. A week is the 7 days from the reference's own date
+4. Reports two error figures per term: **overlap error** and **weekly error**
+
+It stops with an error, and writes nothing, if two windows share no day above zero, a day is missing, the files hold different terms, or the reference is not weekly.
 
 See `references/stitching-math.md` for the algorithm detail and why median-ratio beats OLS fits for this use case.
 
 ### Step 5: sanity-check
 
 Before declaring done, look at:
-- **Stitching ratio std dev** — if >0.15 for any term, the chunks disagree enough that the joined series is noisy; consider narrower chunks or check that overlap windows actually overlap
-- **Daily-weekly correlation** — should be in the 0.5–0.8 range. If >0.95, daily is just a smoother weekly (no new info). If <0.3, something is wrong — probably a misaligned chunk.
-- **Visual inspection** — plot daily and weekly on the same axes; join points should be smooth, not stair-stepped.
+- **Overlap error** — how far two windows still disagree on shared days. In the synthetic test (`examples/compare.py` in the repository) it was close to the true error. Tell the user the figure; if it is large, widen the overlaps or download the windows again
+- **Weekly error** — how far weekly means are from the reference. It catches drift along the chain of joins, not day-to-day noise
+- **Daily-weekly correlation** (`daily_weekly_corr`, correlation of the weekly means) — should be close to 1. A low value means a misaligned or wrong file
+- **Visual inspection** — plot the result; joins should not show steps
+
+`std_ratio` in the quality file is not an error measure. Ratios differ because each window has a different peak.
 
 ## Provenance
 
@@ -189,7 +211,7 @@ Minimum required fields:
 ## Bundled resources
 
 - `scripts/plan_chunks.py` — generate overlapping chunk date ranges and URLs
-- `scripts/stitch_daily.py` — chain-normalize chunks and calibrate to a weekly reference
+- `scripts/stitch_daily.py` — join overlapping CSVs, calibrate to a weekly reference, report the error
 - `references/stitching-math.md` — the median-ratio algorithm and why it beats alternatives
 - `references/provenance-template.md` — provenance file template
 - `references/url-examples.md` — worked URL examples for common query shapes

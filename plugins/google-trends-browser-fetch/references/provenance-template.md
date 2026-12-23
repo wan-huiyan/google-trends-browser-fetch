@@ -34,7 +34,8 @@ Fill in the chunk-to-file mapping:
 
 And the quality metrics from `stitch_daily.py`:
 
-- Per-term stitching median ratio and std across chunk joins: `<paste>`
+- Per-term overlap error (median and worst join): `<paste>`
+- Per-term weekly error: `<paste>`
 - Global calibration scalar: `<paste>`
 - Daily-vs-weekly correlation: `<paste>`
 

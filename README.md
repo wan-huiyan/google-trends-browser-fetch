@@ -1,45 +1,83 @@
 # google-trends-browser-fetch
 
-Fetch Google Trends data via browser automation, with multi-chunk daily-resolution stitching for date ranges longer than 90 days.
-
-[![GitHub release](https://img.shields.io/github/v/release/wan-huiyan/google-trends-browser-fetch)](https://github.com/wan-huiyan/google-trends-browser-fetch/releases)
 [![license](https://img.shields.io/github/license/wan-huiyan/google-trends-browser-fetch)](LICENSE)
 [![last commit](https://img.shields.io/github/last-commit/wan-huiyan/google-trends-browser-fetch)](https://github.com/wan-huiyan/google-trends-browser-fetch/commits)
 [![python](https://img.shields.io/badge/python-3.9--3.12-yellow)](https://www.python.org/)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-skill-orange)](https://claude.com/claude-code)
 
-[![Pipeline overview — animated, interactive Path 1 + scheduled Path 2 by @kate-wheatley](https://raw.githubusercontent.com/wan-huiyan/google-trends-browser-fetch/main/docs/pipeline-flow.gif?v=1)](https://raw.githubusercontent.com/wan-huiyan/google-trends-browser-fetch/main/docs/pipeline-pixel-animated.svg?v=1)
+Google Trends gives **daily** data only for windows under 90 days, and scales each
+window to its own peak. This joins overlapping downloads into **one long daily
+series** and reports how well they fit. For modellers who need daily search
+interest over months or years. It takes CSVs from any fetcher.
 
-The skill works two ways. **Path 1 — interactive (attended):** you + an LLM + Chrome on your laptop, for one-off analysis. **Path 2 — scheduled (headless):** Cloud Scheduler + Cloud Run + BigQuery, for hands-off nightly refreshes into a warehouse (designed and built by [@kate-wheatley](https://github.com/kate-wheatley)), plus a related-queries companion by [@omarelalfy567](https://github.com/omarelalfy567).
+## The check
 
----
+**Synthetic data with a known answer** (not Google data): 20 random series of 364
+days, cut into overlapping 75-day files, rescaled to 0-100 and rounded as Trends
+does. "Sampling noise" is how differently each file sees the same days. Mean error
+against the true daily series, median of the 20:
 
-<div align="center">
+| Sampling noise | Simple join | `stitch_daily.py` | Overlap error the script reports |
+|---|---|---|---|
+| none (rounding only) | 17.9% | 0.4% | 0.3% |
+| 5% | 18.1% | 4.1% | 4.6% |
+| 10% | 18.0% | 8.1% | 9.0% |
 
-## 💛 Built with love
+`python3 examples/compare.py` reproduces it
+([output](examples/compare-output.txt)). Both methods get one overall scale fitted
+to the truth, since Trends never gives the real level. The script cannot see the
+truth on real data; here the overlap error it reports was close to it.
 
-<a href="https://github.com/wan-huiyan/google-trends-browser-fetch/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=wan-huiyan/google-trends-browser-fetch" alt="contributors" />
-</a>
+**Not yet tested on a real Google Trends download.** The noise model is an
+assumption, not a measurement of Trends.
 
-</div>
+![Synthetic data: simple join against stitch_daily.py](docs/demo-stitching.png)
 
----
+## Use
 
-![Demo: chunk stitching](docs/demo-stitching.png)
+```bash
+pip install pandas numpy
+python3 plugins/google-trends-browser-fetch/scripts/stitch_daily.py chunk_*.csv --out daily.csv
+```
 
-The panel above shows the problem this skill solves. Google Trends normalises every query to 0–100 within its own date range, so downloading overlapping chunks gives you the *same day* at *different values* (top). Naïve concatenation produces stair-step discontinuities that break any downstream model (middle). The skill's median-ratio stitching + weekly calibration produces a continuous daily series anchored to a known reference scale (bottom).
+Add `--reference-weekly weekly.csv` (one download covering the whole range) to put
+the result on that scale and get a weekly error. A weekly reference changes the
+level, not the shape. Each CSV needs a date column and one number column per term.
+Adjacent files must share days.
 
-## Why this skill exists
+To plan the windows and their Trends links:
 
-Two facts that aren't obvious until you hit them:
+```bash
+python3 plugins/google-trends-browser-fetch/scripts/plan_chunks.py \
+  --start 2024-09-29 --end 2026-03-15 --geo GB --terms "nike,running shoes" > chunks.json
+```
 
-1. **`pytrends` is archived.** The community Python library was archived in April 2025 after Google tightened anti-scraping. The official Google Trends API launched July 2025 is gated alpha. For most users, **browser-driven CSV export is the only reliable path** as of April 2026.
-2. **Google Trends silently downgrades to weekly for long ranges.** Anything ≥ 90 days returns weekly. To get daily over, say, 18 months, you have to download overlapping ~75-day chunks and stitch them — which is fiddly because each chunk has its own independent 0–100 normalisation.
+Quote `--terms`: without quotes the shell splits `running shoes` and the command fails.
 
-This skill codifies both: the browser workflow (interactive on your laptop or headless on Cloud Run) and the stitching algorithm.
+Or ask Claude: "I need daily Google Trends data for these terms from September to
+March."
 
-## ⚠️ One-time Chrome setup before first multi-chunk fetch
+## Install
+
+```bash
+/plugin marketplace add wan-huiyan/google-trends-browser-fetch
+/plugin install google-trends-browser-fetch@wan-huiyan-google-trends-browser-fetch
+```
+
+Or copy the skill folder:
+
+```bash
+git clone --depth 1 https://github.com/wan-huiyan/google-trends-browser-fetch.git /tmp/google-trends-browser-fetch
+mkdir -p ~/.claude/skills && cp -R /tmp/google-trends-browser-fetch/plugins/google-trends-browser-fetch ~/.claude/skills/google-trends-browser-fetch
+```
+
+## Fetching the files through a browser (optional)
+
+The skill can drive Chrome to download the CSVs. This is one way to get them; any
+other fetcher, or downloading by hand, works too. `pytrends` is archived, and
+Google's official Trends API was a limited alpha when last checked (April 2026).
+
+### One-time Chrome setup before the first multi-file fetch
 
 Chrome blocks the 2nd download from a site by default. Without this change, only the first chunk arrives and the rest silently fail. Flip this once:
 
@@ -49,45 +87,11 @@ Or, tighter: the first time Chrome blocks a download you'll see a small icon in 
 
 This applies to Path 1 (interactive) — Path 2 runs headless in a container and downloads to a writable directory inside the image.
 
-## Quick start
-
-```
-You: I need Google Trends data for "nike" and "running shoes" in the UK,
-     daily resolution, from Sep 2024 to Mar 2026, for a BSTS model.
-
-Claude: (invokes google-trends-browser-fetch)
-        → Plans 9 overlapping 75-day chunks + 1 weekly reference
-        → Drives Chrome to download all 10 CSVs
-        → Runs stitch_daily.py (median-ratio + weekly calibration)
-        → Writes data/trends_daily.csv + data/trends_daily.provenance.md
-        → Reports: stitching std=0.03, daily-weekly r=0.66 ✓
-```
-
-## Installation
-
-These steps cover **Path 1** (interactive). For **Path 2** (scheduled, headless), see the [`gcloud run deploy` snippet](#path-2-scheduled-production-cloud-run--cloud-scheduler) in the Path 2 section.
-
-### Claude Code
-
-```bash
-# Plugin install (recommended)
-/plugin marketplace add wan-huiyan/google-trends-browser-fetch
-/plugin install google-trends-browser-fetch@wan-huiyan-google-trends-browser-fetch
-
-# Or clone directly
-git clone https://github.com/wan-huiyan/google-trends-browser-fetch.git \
-  ~/.claude/skills/google-trends-browser-fetch
-```
-
-### Cursor / other IDEs
+### Cursor and other editors
 
 Cursor doesn't have Anthropic's Claude-in-Chrome extension, but a generic browser MCP fills the gap. Full setup in ~5 minutes:
 
-**1. Clone the skill:**
-```bash
-git clone https://github.com/wan-huiyan/google-trends-browser-fetch.git \
-  ~/.cursor/skills/google-trends-browser-fetch
-```
+**1. Copy the skill folder** as under [Install](#install), to `~/.cursor/skills/google-trends-browser-fetch`.
 
 **2. Install a browser MCP** (pick one):
 
@@ -118,18 +122,18 @@ git clone https://github.com/wan-huiyan/google-trends-browser-fetch.git \
    }
    ```
 
-**3. Restart Cursor** and ask it to fetch Trends data — it'll pick up the skill and drive the browser through whichever MCP you installed. The stitching scripts (`plan_chunks.py`, `stitch_daily.py`) are pure Python and work identically regardless of which browser-automation path you chose.
+**3. Restart Cursor** and ask it to fetch Trends data — it'll pick up the skill and drive the browser through whichever MCP you installed. The scripts (`plan_chunks.py`, `stitch_daily.py`) are Python and work identically regardless of which browser-automation path you chose.
 
-## Compatibility
+### Attended or scheduled
 
-The skill supports two paths. They share the same chunk-planning + median-ratio stitching code under the hood — the difference is whether a human has to be at the laptop.
+There are two paths. Both join overlapping files by median ratio; the difference is whether a person has to be at the laptop.
 
 | Path | What it is | When to use |
 |---|---|---|
 | **1. Interactive (attended)** | A signed-in Chrome session on your laptop, driven by an LLM or a local script. Drivers: Claude-in-Chrome, Browser MCP, chrome-devtools-mcp, or a local Playwright run. | One-off analysis, ad-hoc exploration, when you want to inspect each download. |
 | **2. Scheduled (headless)** | Headless Playwright in a Cloud Run container, triggered per-term by Cloud Scheduler, upserting into BigQuery. No laptop required. | Recurring refresh into a warehouse; production pipelines; nightly dashboards. |
 
-Both modes enforce the same one-`q`-per-URL rule, run the same stitching algorithm, and produce the same calibrated daily output. See [SKILL.md](plugins/google-trends-browser-fetch/SKILL.md) for Path 1 setup and the [Path 2 section below](#path-2-scheduled-production-cloud-run--cloud-scheduler) for the headless Cloud Run service.
+**Terms per URL.** Path 1 allows up to five terms in one URL, so they share a scale. The Path 2 service uses one term per URL. The two paths carry separate copies of the stitching script; the Path 2 copy does not report the overlap and weekly errors. See [SKILL.md](plugins/google-trends-browser-fetch/SKILL.md) for Path 1 setup and the [scheduled service below](#scheduled-service-cloud-run-deployed-separately) for the headless Cloud Run service.
 
 <details>
 <summary><strong>Within Path 1: which driver fits my setup?</strong> (API keys, Bedrock/Vertex, Cursor — verified April 2026)</summary>
@@ -151,13 +155,16 @@ Sources: [Claude Code Chrome docs](https://code.claude.com/docs/en/chrome), [cla
 
 </details>
 
-## Path 2: Scheduled production (Cloud Run + Cloud Scheduler)
+## Scheduled service (Cloud Run, deployed separately)
+
+Path 2 is a separate service that you deploy yourself from a clone of this
+repository. **Installing the plugin or copying the skill folder does not include it.**
 
 > **Huge shoutout to [@kate-wheatley](https://github.com/kate-wheatley)**, who designed and built this entire path in [PR #1](https://github.com/wan-huiyan/google-trends-browser-fetch/pull/1) — promoting the skill from a one-off interactive workflow into a hands-off scheduled production pipeline. The 13-file service below is hers end to end: container, HTTP entrypoint, BQ upsert design, scheduling pattern, and all the env-driven configuration plumbing.
 
 > **And a big shoutout to [@omarelalfy567](https://github.com/omarelalfy567)**, who built the related-queries companion on top — a parallel Playwright scraper that pulls RISING + TOP related queries for every tracked term and upserts them to BigQuery as a sibling Cloud Run service. 4 files, ~1.2k lines, all the scraping logic his own.
 
-For unattended, scheduled scraping, the [`cloud-run-google-trends-scraper/`](cloud-run-google-trends-scraper/) directory ships a Cloud Run service that runs the same chunking + stitching pipeline inside a container with headless Playwright, then upserts results into BigQuery. Designed for one query term per invocation (matching the one-`q`-per-URL rule the skill enforces interactively).
+For unattended, scheduled scraping, the [`cloud-run-google-trends-scraper/`](cloud-run-google-trends-scraper/) directory ships a Cloud Run service that runs the same chunking + stitching pipeline inside a container with headless Playwright, then upserts results into BigQuery. Designed for one query term per invocation (one `q` per URL).
 
 **What it gives you:**
 
@@ -199,21 +206,11 @@ Then create one Cloud Scheduler job per term, with HTTP target = the service URL
 - **Signed-in session reuse** — `create_storage_state.py` saves a Playwright auth session to JSON so the headless scraper can reuse a signed-in browser session across runs, substantially cutting the 429s that anonymous Cloud Run instances hit almost immediately on Trends.
 - **Single-session RISING + TOP** — both related-query tables are downloaded in one Playwright browser session per term; no second invocation needed, keeping the scraper fast and rate-limit-friendly.
 
-## What you get
-
-**Path 1 — interactive scripts and references:**
-
-- **`scripts/plan_chunks.py`** — generates overlapping chunk date ranges + parameterised Trends URLs. Example: `--start 2024-09-29 --end 2026-03-15 --chunk-days 75 --overlap-days 15` → 9 chunks covering 18 months.
-- **`scripts/stitch_daily.py`** — chain-median-ratio cross-normalisation on overlaps, then a global scalar calibration against a weekly reference. Reports per-term stability and daily-vs-weekly correlation.
-- **`references/stitching-math.md`** — the why behind median-ratio (vs OLS, mean ratio, max ratio).
-- **`references/provenance-template.md`** — companion `.provenance.md` template so every downloaded CSV has traceable origin.
-- **`references/url-examples.md`** — the `date` / `geo` / `q` / `hl` parameter cookbook.
-
 **Path 2 — Cloud Run service** (under [`cloud-run-google-trends-scraper/`](cloud-run-google-trends-scraper/), all by [@kate-wheatley](https://github.com/kate-wheatley)):
 
 - **`main.py`** — Functions Framework HTTP entrypoint (`run_trends_job`); parses env / headers, dispatches per-term pipeline runs, drives `full` vs `daily` modes, handles GCS artifact upload.
 - **`fetch_playwright.py`** — headless Playwright driver that navigates Trends, plans clicks, downloads chunk CSVs, retries on rate-limit / captcha, and persists each download with provenance.
-- **`plan_chunks.py`** / **`stitch_daily.py`** — same chunking + stitching algorithm as Path 1, vendored into the container so the image is self-contained.
+- **`plan_chunks.py`** / **`stitch_daily.py`** — the service's own copies of the chunking and stitching scripts, so the image is self-contained.
 - **`bq_reference_weekly.py`** — loads / refreshes the weekly-reference table in BigQuery; supports the `STITCH_WEEKLY_REF_SOURCE=bq` calibration mode so subsequent runs don't have to re-download it.
 - **`bq_run_outputs.py`** — idempotent upsert of `trends_daily` and `stitch_quality` into BigQuery; auto-creates tables on first run, never wipes history.
 - **`terms_input.py`** — resolves `TRENDS_TERMS` (CSV string or JSON array) and per-request `X-Trends-Query-Term` header; enforces one-`q`-per-URL.
@@ -226,59 +223,36 @@ Then create one Cloud Scheduler job per term, with HTTP target = the service URL
 - **`bq_related_queries.py`** — upserts related-queries rows into `05_related_queries`; auto-creates the table on first run.
 - **`create_storage_state.py`** — saves a signed-in Playwright session to JSON (`TRENDS_STORAGE_STATE`) for reuse across runs, reducing 429 rate limits on anonymous headless sessions.
 
-## With skill vs without
+## Who built what
 
-| | Without | With |
-|---|---|---|
-| Time budget (one-off) | Several hours (figure out that pytrends is dead, discover the 90-day cutoff, re-download after realising you have weekly not daily) | 10–15 minutes |
-| Chunk planning | Hand-roll date math, inevitably wrong overlap | `plan_chunks.py` |
-| Cross-chunk scale | Naïve concat → stair-steps → silent model bias | Median-ratio stitch + weekly calibration |
-| Provenance | Forgotten; someone else inherits and can't reproduce | `.provenance.md` with URL + method + chunk map |
-| Quality check | Eyeball the plot | Quantitative: stitching std, daily-weekly r, calibration scalar |
-| Recurring refresh into a warehouse | Cron + babysit a laptop + manual BQ reconcile (or: just rebuild from scratch every week) | Cloud Scheduler → Cloud Run → idempotent BQ upsert; first-seen terms auto-backfill; never wipes history |
-| Related queries (rising + top) | Separate manual download, schema juggling, no history | `run_related_queries_job` — sibling Cloud Run service, same image, reads terms from BQ, upserts to `05_related_queries` |
+The skill works two ways. **Path 1 — interactive (attended):** you + an LLM + Chrome on your laptop, for one-off analysis. **Path 2 — scheduled (headless):** Cloud Scheduler + Cloud Run + BigQuery, for hands-off nightly refreshes into a warehouse (designed and built by [@kate-wheatley](https://github.com/kate-wheatley)), plus a related-queries companion by [@omarelalfy567](https://github.com/omarelalfy567).
 
-## How it works
+[![Pipeline overview — animated, interactive Path 1 + scheduled Path 2 by @kate-wheatley](https://raw.githubusercontent.com/wan-huiyan/google-trends-browser-fetch/main/docs/pipeline-flow.gif?v=1)](https://raw.githubusercontent.com/wan-huiyan/google-trends-browser-fetch/main/docs/pipeline-pixel-animated.svg?v=1)
 
-1. **Decide resolution** — weekly enough? Single download, done. Daily and range < 90 days? Single download. Daily and range ≥ 90 days? Use the stitched path.
-2. **Plan chunks** — overlapping ~75-day windows with ~15-day overlaps (enough signal for robust median-ratio, not so much you download redundant data).
-3. **Download weekly reference** — one extra download covering the full range, used for the final calibration to a stable scale.
-4. **Download each chunk** — drive the browser to each URL, click the "Interest over time" CSV button, rename the file.
-5. **Stitch** — chain-compose median ratios across overlaps so every chunk lives on chunk 0's scale; merge with mean on overlap days.
-6. **Calibrate** — compute `scalar = median(weekly_ref / stitched.resample("W").mean())` per term; apply.
-7. **Sanity-check** — per-term ratio std < 0.15, daily-weekly r in 0.5–0.8, visual join inspection.
+<div align="center">
 
-In **Path 2**, steps 2–7 run inside a Cloud Run container per Cloud Scheduler invocation; step 7's output is then upserted into BigQuery instead of written to a local CSV. The `daily` mode short-circuits the chunk plan to a rolling lookback window so each scheduled run only fetches new days, not the full history.
+## 💛 Built with love
 
-## Design decisions
+<a href="https://github.com/wan-huiyan/google-trends-browser-fetch/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=wan-huiyan/google-trends-browser-fetch" alt="contributors" />
+</a>
 
-- **Why median ratio, not OLS?** Overlaps are short (~15 days) and contain occasional spikes (Black Friday, holidays). Single-parameter median is scale-invariant and outlier-robust; OLS injects a baseline shift that isn't really there. See [references/stitching-math.md](plugins/google-trends-browser-fetch/references/stitching-math.md).
-- **Why a separate weekly reference?** Chain-stitching fixes *relative* scales across chunks but the whole series is in chunk-0's arbitrary units. The weekly reference anchors to a single known scale.
-- **Why two paths?** Path 1 (attended Chrome) is right for one-off analysis where you want eyes on each download; Path 2 (headless Cloud Run) is right for recurring refreshes into a warehouse. Within Path 1, multiple drivers (Claude-in-Chrome, Browser MCP, chrome-devtools-mcp, local Playwright) cover the gating differences across IDE / plan / browser combinations.
-- **Why `~75-day` chunks, not `~85`?** Hard cap is 89 days (anything ≥ 90 returns weekly). 75 leaves margin for timezone/rendering edge cases.
+</div>
 
-## Limitations
+## Limits
 
-- Does NOT bypass Google's rate limiting. Expect captchas on anonymous sessions; sign in.
-- Does NOT guarantee exogeneity. `trend_category` (e.g., "running shoes") is usually exogenous to a brand's promotion; `trend_<brand>` usually is NOT — brand search spikes during the brand's own promotions. See provenance template.
-- Does NOT replace official Google Trends API when you have access to it. If your org has it, use it.
-- Does NOT work with mobile-only browsers or headless scripts at scale (Trends detects and blocks).
-- Does NOT auto-recover from Google UI redesigns. The CSV button location is stable enough that `javascript_tool` fallback finds it by aria-label / SVG icon, but major redesigns may require the skill to be updated.
-- **Path 2 specifically**: headless Cloud Run runs an anonymous Trends session, so expect more captchas / rate limits than a signed-in laptop session. Cookie injection is possible (mount a Google session into the container) but is not wired up out of the box — for high-volume term lists, plan around per-term rate limits rather than parallelism.
+- Does not get round Google's rate limits. Expect captchas in anonymous sessions.
+- A series that fits well can still be a poor covariate. Category searches are
+  usually independent of one brand's promotions; brand searches usually are not.
+- Joins accumulate: the longer the chain, the more the level can drift. Use a
+  weekly reference for long ranges.
+- A browser download can break when Google changes the page.
 
-## Pitfalls to avoid
+## Related
 
-- **Don't recommend `pytrends`.** Archived April 2025.
-- **Don't generate synthetic data that looks real.** Every Trends CSV must trace to an actual browser download.
-- **Don't interpret weekly-interpolated-to-daily as true daily.** It has autocorr ≈ 0.99 (flat within each week); adds nothing to a BSTS that already has weekly seasonality.
-- **Don't forget Trends indices are relative, not absolute.** You cannot compare two independent downloads without a calibration step.
-- **Don't click the page-wide download menu.** It exports a multi-sheet zip. Click the CSV icon on the specific "Interest over time" card.
-
-## Related skills
-
-- **[causal-impact-campaign](https://github.com/wan-huiyan/causal-impact-campaign)** — BSTS-based causal impact estimation; Trends daily series is the canonical exogenous covariate for this skill's models. Direct downstream consumer.
-- **[gcp-cloud-run](https://github.com/wan-huiyan/gcp-cloud-run)** — production Cloud Run patterns (Functions Framework, buildpack source layouts, concurrency, IAM). Useful background for understanding or extending Path 2.
-- **[gcp-pipeline-cost-analysis](https://github.com/wan-huiyan/gcp-pipeline-cost-analysis)** — estimate monthly GCP spend before turning on Path 2 at scale (Cloud Run invocations × Playwright cold-starts × BQ storage).
+- [causal-impact-campaign](https://github.com/wan-huiyan/causal-impact-campaign):
+  causal impact estimation that can use a daily Trends series as a covariate.
+- How the join works: [references/stitching-math.md](plugins/google-trends-browser-fetch/references/stitching-math.md).
 
 ## Dependencies
 
@@ -286,7 +260,8 @@ In **Path 2**, steps 2–7 run inside a Cloud Run container per Cloud Scheduler 
 
 | | Required? | If missing |
 |---|---|---|
-| Python 3.9+ with pandas + numpy | Yes, for stitching | Weekly single-download still works; daily stitched does not |
+| Python 3.9+ with pandas + numpy | Yes, for stitching | Daily stitching does not work |
+| matplotlib | Only to redraw the demo image | |
 | One run mode (Path 1 attended Chrome, OR Path 2 Cloud Run) | One required | Can't fetch — pick whichever fits your workflow |
 
 **Path 1 — interactive (attended Chrome):**
@@ -294,7 +269,7 @@ In **Path 2**, steps 2–7 run inside a Cloud Run container per Cloud Scheduler 
 | | Required? | If missing |
 |---|---|---|
 | Local Chrome or Edge | Yes | Brave/Arc/Firefox not supported by Claude-in-Chrome; fall back to a local Playwright script |
-| A driver: Claude-in-Chrome / Browser MCP / chrome-devtools-mcp / local Playwright | One required | See the [within-Path-1 driver table](#compatibility) above |
+| A driver: Claude-in-Chrome / Browser MCP / chrome-devtools-mcp / local Playwright | One required | See the [driver table](#attended-or-scheduled) above |
 | Signed-in Google account in the browser | Strongly recommended | Anonymous sessions rate-limit faster |
 
 **Path 2 — scheduled (headless Cloud Run):**
@@ -306,23 +281,4 @@ In **Path 2**, steps 2–7 run inside a Cloud Run container per Cloud Scheduler 
 | GCS bucket | Optional | Without it, per-run chunk CSVs and quality JSON aren't archived (the BQ tables still get the final stitched output) |
 | Cookie injection for signed-in headless | Optional | Anonymous container sessions hit rate limits sooner; for high-volume term lists, mount a Google session
 
-<details>
-<summary>Quality checklist (what this skill guarantees)</summary>
-
-- [x] Every downloaded CSV has a companion `.provenance.md` with source URL, date, method
-- [x] Stitched daily series has quantitative quality metrics (ratio std, daily-weekly r)
-- [x] Chunk planning is deterministic and reproducible from start/end dates
-- [x] Fails loudly when overlaps are too short (< 3 days) or produce wild ratios (std > 0.15)
-- [x] No synthetic data fallback — if download fails, the script errors, never makes up numbers
-- [x] Two run modes: interactive (attended Chrome) and scheduled (headless Cloud Run), sharing the same chunking + stitching code
-</details>
-
-## Version history
-
-- **v1.2.0** (2026-05-07) — **related-queries companion service**, built by [@omarelalfy567](https://github.com/omarelalfy567). Adds a sibling Cloud Run service (`FUNCTION_TARGET=run_related_queries_job`) that scrapes RISING + TOP related queries for every tracked term as a point-in-time Playwright snapshot and upserts to `05_related_queries` in BigQuery. BQ-driven term discovery (reads from `03_trends_daily` — no extra config when terms change), signed-in session reuse via `create_storage_state.py`, and single-session download of both tables per term. 4 files, ~1.2k lines.
-- **v1.1.0** (2026-04-30) — **major new capability: Path 2 (scheduled, headless) via Cloud Run + Cloud Scheduler**, designed and built end-to-end by [@kate-wheatley](https://github.com/kate-wheatley) ([#1](https://github.com/wan-huiyan/google-trends-browser-fetch/pull/1) — 13 files, ~2.9k lines). Adds the `cloud-run-google-trends-scraper/` service: containerised headless-Playwright pipeline, HTTP entrypoint via Functions Framework, `full` (date-range refresh) and `daily` (rolling-lookback incremental upsert) modes, BigQuery sinks for daily / weekly-reference / stitching-quality with auto-backfill for first-seen terms, scheduler-friendly per-term invocation via `X-Trends-Query-Term` header, dual table-id resolution, optional GCS artifact archival, and a pluggable BQ-or-CSV weekly reference. Promotes the skill from a one-off interactive workflow to a hands-off scheduled production pipeline. Also collapses the prior three interactive sub-paths (A/B/C) into a single Path 1 (attended Chrome, multiple drivers) and drops the manual-only path from the table.
-- **v1.0.0** (2026-04-21) — initial release. Three interactive sub-paths (now consolidated into Path 1), 5 files, synthetic-demo screenshot, anonymised from a real 9-chunk 18-month UK retail project.
-
-## License
-
-[MIT](LICENSE) © 2026 Huiyan Wan
+History and credits: [CHANGELOG.md](CHANGELOG.md). Licence: [MIT](LICENSE) © 2026 Huiyan Wan

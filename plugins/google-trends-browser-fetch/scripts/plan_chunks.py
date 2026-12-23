@@ -7,7 +7,7 @@ and stitch them with stitch_daily.py.
 Usage:
     python plan_chunks.py --start 2024-09-29 --end 2026-03-15 \
         --chunk-days 75 --overlap-days 15 \
-        --geo GB --terms nike,running shoes \
+        --geo GB --terms "nike,running shoes" \
         [--out-dir data/trends_chunks]
 
 Outputs a JSON array of {url, start, end, filename} objects to stdout.

@@ -8,13 +8,16 @@ To join chunks into a single consistent series, we need to rescale every chunk e
 
 ## Why median-ratio, not OLS
 
-For each pair of consecutive chunks with overlap `O`, define:
+Take the files in date order. For each new file with shared days `O`:
 
 ```
-ratio = median( chunk_prev[O] / chunk_curr[O] )
+ratio = median( series_so_far[O] / chunk_curr[O] )
+chunk_curr = chunk_curr * ratio
 ```
 
-Then multiply `chunk_curr` (and all later chunks transitively) by that ratio so they sit in `chunk_prev`'s scale.
+`series_so_far` is already on the first file's scale, so this one ratio is the whole
+correction. Multiplying earlier ratios in as well would scale a file twice (a bug
+in releases before 2.0.0, from the third file on).
 
 Alternatives considered and rejected:
 
@@ -34,25 +37,37 @@ Trends reports integer 0-100 and `<1` for very low values. Zeros in a ratio deno
 1. **Mask**: drop overlap days where either chunk is 0. Simple, correct, and is what `stitch_daily.py` does.
 2. **Floor**: treat `<1` and 0 as 0.5. Keeps more overlap days but may bias the ratio if one chunk has many near-zero values.
 
-For rarely-searched terms (daily values typically ≤ 5), many zeros are possible and the ratio becomes unstable. The script logs a warning when the ratio std dev exceeds the noise you'd expect from the chunk noise floor.
+For rarely-searched terms (daily values typically ≤ 5), many zeros are possible and the ratio becomes unstable. The script warns when fewer than 3 shared days are usable, and stops when none are.
 
 ## Calibration step
 
-Chain-stitching fixes relative scales but the whole series is still in chunk-0's arbitrary units. To put it on a known scale, download a single weekly reference covering the whole range and apply a final global scalar:
+Chain-stitching fixes relative scales but the whole series is still in the first
+file's units. To put it on a known scale, download a single weekly reference
+covering the whole range and apply one scalar per term:
 
 ```
-global_scalar = median( weekly_ref / resample_to_weekly(stitched_daily) )
-calibrated = stitched_daily * global_scalar
+week_mean[d] = mean(stitched_daily[d .. d+6])    for each reference date d, full weeks only
+scalar       = median( weekly_ref[d] / week_mean[d] )
+calibrated   = stitched_daily * scalar
 ```
 
-Why re-resample the stitched daily to weekly before comparing? Because the weekly reference is actually "weekly means of the daily scale Google internally has." Comparing weekly-to-weekly is apples-to-apples; comparing weekly to raw daily values is not.
+The 7 days are counted from the reference's own date, so it does not matter whether
+its weeks start on Sunday or Monday.
 
-## Quality diagnostics
+One scalar changes the level, not the shape: it does not reduce day-to-day error.
 
-Two metrics to watch:
+## Quality figures
 
-- **`std_ratio`** across joins: if chunks are telling a consistent story, the ratios shouldn't wander. For a well-chosen chunk width and clean signal, std < 0.10 is typical. Std > 0.15 means the chunks disagree enough that you should widen overlaps or look for a rendering/download error.
-- **`daily_weekly_corr`**: the stitched daily should correlate with the weekly reference in the 0.5-0.8 range. Above 0.95 means your "daily" is effectively just smoothed weekly (no new info). Below 0.3 means you have a bug.
+- **`overlap_error_pct`**: median, over shared days, of `2 * |new - so_far| / (new + so_far)`
+  after scaling. `worst_join_pct` is the worst single join.
+- **`weekly_error_pct`**: median `|week_mean * scalar - weekly_ref| / weekly_ref`.
+- **`daily_weekly_corr`**: correlation of the weekly means with the reference.
+  Close to 1 when the join is right.
+- **`std_ratio`**: spread of the join ratios. Ratios differ whenever windows have
+  different peaks, so this is not an error measure.
+
+The first two are consistency checks. They are not measured against true interest,
+which nobody outside Google has.
 
 ## When not to bother
 

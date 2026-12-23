@@ -21,8 +21,8 @@ Then go to [Step 5](#step-5-sanity-check). No browser needed.
 
 ## Why this skill exists
 
-`pytrends` is archived, and the official Google Trends API announced in July 2025
-is a limited alpha. Other fetchers exist (for example
+`pytrends` is archived. The official Google Trends API announced in July 2025 was a
+limited alpha when last checked (April 2026). Other fetchers exist (for example
 [google-trends-for-agent](https://github.com/meka-im/google-trends-for-agent)).
 Whatever fetches the data, a long daily series still has to be joined from short
 windows, each on its own 0-100 scale.

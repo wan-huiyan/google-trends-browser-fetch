@@ -74,8 +74,8 @@ mkdir -p ~/.claude/skills && cp -R /tmp/google-trends-browser-fetch/plugins/goog
 ## Fetching the files through a browser (optional)
 
 The skill can drive Chrome to download the CSVs. This is one way to get them; any
-other fetcher, or downloading by hand, works too. `pytrends` is archived and
-Google's official Trends API is a limited alpha.
+other fetcher, or downloading by hand, works too. `pytrends` is archived, and
+Google's official Trends API was a limited alpha when last checked (April 2026).
 
 ### One-time Chrome setup before the first multi-file fetch
 

@@ -1,7 +1,8 @@
 # Changelog
 
 - **v2.0.0** (2026-12-23) — `stitch_daily.py` is the main tool. Fixed: from the third
-  file on, each file was scaled twice (the Cloud Run copy already had this fix).
+  file on, each file was scaled twice (@kate-wheatley had already fixed this in
+  the Cloud Run copy; the fix here follows hers).
   Fixed: weekly calibration could compare a week with the one before it. Takes plain
   CSV paths from any fetcher; the weekly reference is optional; reports overlap and
   weekly error; refuses input it cannot join. Added tests and a comparison on

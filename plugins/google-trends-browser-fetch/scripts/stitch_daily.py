@@ -67,6 +67,11 @@ def load_trends_csv(path: str, dayfirst: bool = False) -> pd.DataFrame:
         df = df.drop(columns=[c for c in df.columns if c.lower() == "ispartial"])
         if df.empty or not len(df.columns):
             break
+        if df.columns.duplicated().any():
+            raise StitchError(f"{path}: two columns for the same term (one per country?). "
+                              "Use one file per country")
+        if (df.index != df.index.normalize()).any():
+            raise StitchError(f"{path}: hourly data, but this joins daily files")
         if df.index.duplicated().any():
             raise StitchError(f"{path}: the same date appears twice")
         return df
@@ -180,6 +185,8 @@ def main(argv: list[str] | None = None) -> int:
         paths = args.files
         if args.chunks:
             plan = json.loads(Path(args.chunks).read_text())
+            if not isinstance(plan, list) or not all(isinstance(c, dict) for c in plan):
+                raise StitchError(f"{args.chunks} is not a list of chunks from plan_chunks.py")
             paths = [c.get("filename") or c.get("path") for c in plan]
         missing = [path for path in paths if not path or not Path(path).exists()]
         if missing or not paths:
@@ -189,6 +196,10 @@ def main(argv: list[str] | None = None) -> int:
         gaps = pd.date_range(stitched.index.min(), stitched.index.max()).difference(stitched.index)
         if len(gaps):
             raise StitchError(f"{len(gaps)} days have no data, first {gaps[0].date()}")
+        for t in stitched.columns:
+            blank = stitched.index[stitched[t].isna()]
+            if len(blank):
+                raise StitchError(f"{len(blank)} days have no value for {t!r}, first {blank[0].date()}")
 
         quality = {"stitching": stitching}
         if args.reference_weekly:

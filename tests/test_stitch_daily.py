@@ -135,6 +135,32 @@ class Command(unittest.TestCase):
         self.assertEqual(list(frame.columns), ["shoes"])
         self.assertEqual(list(frame["shoes"]), [40, 55])
 
+    def refused(self, says, *args):
+        code, text = self.run_main(*args)
+        self.assertEqual(code, 2, text)
+        self.assertIn(says, text)
+        self.assertFalse(Path(self.out).exists())
+
+    def test_days_with_a_date_but_no_value_are_refused(self):
+        path = self.dir / "blank.csv"
+        path.write_text("Day,shoes\n2025-01-01,40\n2025-01-02,\n2025-01-03,50\n")
+        self.refused("1 days have no value for 'shoes', first 2025-01-02", str(path))
+
+    def test_one_term_in_two_countries_is_refused(self):
+        path = self.dir / "geo.csv"
+        path.write_text("Day,shoes: (United Kingdom),shoes: (France)\n2025-01-01,40,50\n2025-01-02,41,51\n")
+        self.refused("two columns for the same term", str(path), str(path))
+
+    def test_hourly_files_are_refused(self):
+        path = self.dir / "hourly.csv"
+        path.write_text("Time,shoes\n2025-01-01T00,40\n2025-01-01T01,41\n")
+        self.refused("hourly", str(path))
+
+    def test_a_plan_of_the_wrong_shape_is_refused(self):
+        plan = self.dir / "plan.json"
+        plan.write_text('{"chunks": []}')
+        self.refused("not a list of chunks", "--chunks", str(plan))
+
     def test_no_files_and_no_plan_is_refused(self):
         self.assertEqual(self.run_main()[0], 2)
 

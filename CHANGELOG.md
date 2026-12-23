@@ -5,7 +5,7 @@
   the Cloud Run copy; the fix here follows hers).
   Fixed: weekly calibration could compare a week with the one before it. Takes plain
   CSV paths from any fetcher; the weekly reference is optional; reports overlap and
-  weekly error; refuses input it cannot join. Added tests and a comparison on
+  weekly error; refuses input it cannot join, blank days and hourly files. Added tests and a comparison on
   synthetic data. Fixed the clone install.
 
 - **v1.2.0** (2026-05-07) — **related-queries companion service**, built by [@omarelalfy567](https://github.com/omarelalfy567). Adds a sibling Cloud Run service (`FUNCTION_TARGET=run_related_queries_job`) that scrapes RISING + TOP related queries for every tracked term as a point-in-time Playwright snapshot and upserts to `05_related_queries` in BigQuery. BQ-driven term discovery (reads from `03_trends_daily` — no extra config when terms change), signed-in session reuse via `create_storage_state.py`, and single-session download of both tables per term. 4 files, ~1.2k lines.

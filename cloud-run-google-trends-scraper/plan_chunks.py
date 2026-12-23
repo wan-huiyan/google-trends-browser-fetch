@@ -11,7 +11,7 @@ uses when invoking Playwright for that pipeline step).
 Example::
 
     python plan_chunks.py --start 2024-09-01 --end 2026-03-31 \\
-        --terms "brake pads" --output chunks.json
+        --terms "running shoes" --output chunks.json
 """
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ def main() -> int:
     p.add_argument("--chunk-days", type=int, default=75, help="length of each chunk in days (inclusive)")
     p.add_argument("--overlap-days", type=int, default=15, help="overlap between consecutive chunks")
     p.add_argument("--geo", default="GB", help="Trends geo code")
-    p.add_argument("--terms", default="brake pads", help="single Trends query string for chunk URLs")
+    p.add_argument("--terms", default="running shoes", help="single Trends query string for chunk URLs")
     p.add_argument("--hl", default="en-GB", help="language / locale")
     p.add_argument(
         "--chunks-dir",

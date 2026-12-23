@@ -17,7 +17,7 @@ def parse_terms_from_env(environ: dict[str, str] | None = None) -> list[str]:
     - Else if ``QUERY_TERM`` is non-empty: return a single-element list.
     - Else: return ``[]``.
 
-    JSON array example: ``TRENDS_TERMS='["brake pads","car battery"]'`` (best when a term
+    JSON array example: ``TRENDS_TERMS='["running shoes","trail shoes"]'`` (best when a term
     contains commas).
     """
     env = environ if environ is not None else os.environ

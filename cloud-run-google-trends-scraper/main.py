@@ -27,7 +27,7 @@ Environment:
   keep the rolling lookback only. Set to ``0`` / ``false`` to always use lookback for every term.
 - ``TRENDS_AS_OF_DATE`` (optional ``YYYY-MM-DD``): end of the daily window (default UTC today).
 - ``TRENDS_TERMS``: optional — comma-separated list **or** JSON array of query strings, e.g.
-  ``["brake pads","car battery"]``. Each term runs in a **separate** pipeline step; each Trends
+  ``["running shoes","trail shoes"]``. Each term runs in a **separate** pipeline step; each Trends
   URL contains **exactly one** ``q`` (no multi-term compare normalization).
 - ``QUERY_TERM``: if ``TRENDS_TERMS`` is unset, a single term only (same one-term-per-URL rule).
 - ``TRENDS_GEO``, ``TRENDS_HL``: passed to ``plan_chunks`` and ``fetch_playwright``.

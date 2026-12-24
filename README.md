@@ -12,10 +12,27 @@ interest over months or years. It takes CSVs from any fetcher.
 
 ## The check
 
-**Synthetic data with a known answer** (not Google data): 20 random series of 364
-days, cut into overlapping 75-day files, rescaled to 0-100 and rounded as Trends
-does. "Sampling noise" is how differently each file sees the same days. Mean error
-against the true daily series, median of the 20:
+**Real downloads.** Two everyday terms, United Kingdom, 1 May to 25 July 2025. Each
+was downloaded once as a whole (86 days, short enough for Trends to give daily values)
+and again as three shorter files that share 7 days. Mean error of the joined files
+against the single download:
+
+| Term | Simple join | `stitch_daily.py` | Overlap error the script reports |
+|---|---|---|---|
+| sunscreen | 3.8% | 0.7% | 0.5% |
+| ice cream | 7.7% | 0.4% | 0.3% |
+
+![Real downloads: simple join against stitch_daily.py](docs/real-stitching.png)
+
+`python3 examples/compare_real.py` reproduces it from the
+[eight files](examples/real-trends/). It is a small test: two popular terms, one
+country, three files, all downloaded within ten minutes. Rare terms are noisier, and over a
+year small errors can add up from file to file.
+
+**Synthetic data with a known answer** (not Google data) covers the longer case: 20
+random series of 364 days, cut into overlapping 75-day files, rescaled to 0-100 and
+rounded as Trends does. "Sampling noise" is how differently each file sees the same
+days. Mean error against the true daily series, median of the 20:
 
 | Sampling noise | Simple join | `stitch_daily.py` | Overlap error the script reports |
 |---|---|---|---|
@@ -23,15 +40,10 @@ against the true daily series, median of the 20:
 | 5% | 18.1% | 4.1% | 4.6% |
 | 10% | 18.0% | 8.1% | 9.0% |
 
-`python3 examples/compare.py` reproduces it
-([output](examples/compare-output.txt)). Both methods get one overall scale fitted
-to the truth, since Trends never gives the real level. The script cannot see the
-truth on real data; here the overlap error it reports was close to it.
-
-**Not yet tested on a real Google Trends download.** The noise model is an
-assumption, not a measurement of Trends.
-
-![Synthetic data: simple join against stitch_daily.py](docs/demo-stitching.png)
+`python3 examples/compare.py` reproduces it ([output](examples/compare-output.txt),
+[chart](docs/demo-stitching.png)). In both tests each method gets one overall scale,
+since Trends never gives the real level. The noise levels are assumptions, not a
+measurement of Trends.
 
 ## Use
 

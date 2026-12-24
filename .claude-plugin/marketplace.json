@@ -10,7 +10,7 @@
       "name": "google-trends-browser-fetch",
       "source": "./plugins/google-trends-browser-fetch",
       "description": "Join overlapping Google Trends downloads into one daily series with an error figure; optional browser download.",
-      "version": "2.0.0"
+      "version": "2.0.1"
     }
   ]
 }

@@ -1,0 +1,7 @@
+$ python3 examples/compare_real.py
+REAL Google Trends downloads, United Kingdom, 1 May to 25 July 2025 (86 days).
+Mean error against one download of the whole period, after one overall scale is fitted.
+
+term          simple join   stitch_daily.py   script says: overlap
+sunscreen            3.8%              0.7%                   0.5%
+ice cream            7.7%              0.4%                   0.3%

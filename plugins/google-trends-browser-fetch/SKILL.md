@@ -151,7 +151,8 @@ Save as `reference_weekly.csv`.
 For each chunk in `chunks.json`:
 - `mcp__Claude_in_Chrome__navigate(url=chunk.url)`
 - Wait briefly (Trends has rendering delay and occasionally throttles — if the chart fails to load, try again after a few seconds; if throttled repeatedly, pause for ~30s between chunks)
-- Trigger the CSV download
+- Trigger the CSV download, once the chart is drawn: a click before that does nothing and gives no error
+- Check that a new `multiTimeline*.csv` arrived, and that its term, first day and last day are the ones you asked for; if not, click again. Do this after every file, not at the end
 - Rename `~/Downloads/multiTimeline*.csv` → the target name from `chunks.json`
 
 **Rate-limit guidance**: spacing ~10–20s between downloads is usually fine. If you see "You're not a robot?" captchas, the signed-in session gives more headroom than anonymous.

@@ -1,5 +1,9 @@
 # Changelog
 
+- **v2.0.1** (2026-12-24) — first test on real Google Trends downloads: `examples/compare_real.py`, with the
+  eight files it uses and a chart. The skill now checks that each file arrived before fetching the next: in
+  that download run, clicks made before the chart was drawn gave no file and no error. No change to the scripts.
+
 - **v2.0.0** (2026-12-23) — `stitch_daily.py` is the main tool. Fixed: from the third
   file on, each file was scaled twice (@kate-wheatley had already fixed this in
   the Cloud Run copy; the fix here follows hers).

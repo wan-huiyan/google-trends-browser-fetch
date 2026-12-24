@@ -165,5 +165,16 @@ class Command(unittest.TestCase):
         self.assertEqual(self.run_main()[0], 2)
 
 
+class RealDownloads(unittest.TestCase):
+    def test_readme_figures_for_the_real_files(self):
+        """The README quotes these; if they move, change the README too."""
+        import compare_real
+        expected = {"sunscreen": (3.8, 0.7, 0.5), "ice cream": (7.7, 0.4, 0.3)}
+        for term, figures in expected.items():
+            r = compare_real.compare(term)
+            got = tuple(round(r[k], 1) for k in ("simple_error", "stitched_error", "overlap_error"))
+            self.assertEqual(got, figures, term)
+
+
 if __name__ == "__main__":
     unittest.main()

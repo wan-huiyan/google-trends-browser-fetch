@@ -1,14 +1,24 @@
-# google-trends-browser-fetch
+<h1 align="center"><img src="docs/readme/banner.svg" width="100%" alt="google-trends-browser-fetch"/></h1>
 
-[![license](https://img.shields.io/github/license/wan-huiyan/google-trends-browser-fetch)](LICENSE)
-[![last commit](https://img.shields.io/github/last-commit/wan-huiyan/google-trends-browser-fetch)](https://github.com/wan-huiyan/google-trends-browser-fetch/commits)
-[![python](https://img.shields.io/badge/python-3.9--3.12-yellow)](https://www.python.org/)
-[![Claude Code](https://img.shields.io/badge/Claude_Code-skill-orange)](https://claude.com/claude-code)
+<p align="center">
+  <img src="docs/readme/how-it-works.svg" width="720" alt="A small film with real data. Three short Google Trends downloads for ice cream hang like knitted pieces, each scaled so that its own top is 100. A sheep slides them together by date and they do not meet. Where two pieces share 7 days, it stretches the next one until it matches. Then it knits all three into one long scarf, a single daily series, and the script prints: 2 joins, overlap error 0.3 percent, worst join 0.3 percent."/>
+  <br/><sub>Real downloads and real output, kept to 86 days so that <a href="#the-check">the join could be checked against a single download</a>.</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/wan-huiyan/google-trends-browser-fetch/releases"><img src="https://img.shields.io/github/v/release/wan-huiyan/google-trends-browser-fetch" alt="GitHub release"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/wan-huiyan/google-trends-browser-fetch" alt="license"/></a>
+  <a href="https://github.com/wan-huiyan/google-trends-browser-fetch/commits"><img src="https://img.shields.io/github/last-commit/wan-huiyan/google-trends-browser-fetch" alt="last commit"/></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.9--3.12-yellow" alt="Python 3.9 to 3.12"/></a>
+  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude_Code-skill-orange" alt="Claude Code skill"/></a>
+</p>
+
+> **Join short Google Trends downloads into one long daily series, and see how well they fit.** For modellers who need daily search interest over
+> months or years.
 
 Google Trends gives **daily** data only for windows under 90 days, and scales each
-window to its own peak. This joins overlapping downloads into **one long daily
-series** and reports how well they fit. For modellers who need daily search
-interest over months or years. It takes CSVs from any fetcher.
+window to its own peak. This puts overlapping downloads on one scale and reports how
+far they still disagree on the days they share. It takes CSVs from any fetcher.
 
 ## The check
 
@@ -44,6 +54,8 @@ days. Mean error against the true daily series, median of the 20:
 [chart](docs/demo-stitching.png)). In both tests each method gets one overall scale,
 since Trends never gives the real level. The noise levels are assumptions, not a
 measurement of Trends.
+
+<img src="docs/readme/yarn.svg" width="100%" alt=""/>
 
 ## Use
 
@@ -83,11 +95,46 @@ git clone --depth 1 https://github.com/wan-huiyan/google-trends-browser-fetch.gi
 mkdir -p ~/.claude/skills && cp -R /tmp/google-trends-browser-fetch/plugins/google-trends-browser-fetch ~/.claude/skills/google-trends-browser-fetch
 ```
 
+<img src="docs/readme/yarn.svg" width="100%" alt=""/>
+
 ## Fetching the files through a browser (optional)
 
 The skill can drive Chrome to download the CSVs. This is one way to get them; any
 other fetcher, or downloading by hand, works too. `pytrends` is archived, and
 Google's official Trends API was a limited alpha when last checked (April 2026).
+
+### Attended or scheduled
+
+There are two paths. Both join overlapping files by median ratio; the difference is whether a person has to be at the laptop.
+
+| Path | What it is | When to use |
+|---|---|---|
+| **1. Interactive (attended)** | A signed-in Chrome session on your laptop, driven by an LLM or a local script. Drivers: Claude-in-Chrome, Browser MCP, chrome-devtools-mcp, or a local Playwright run. | One-off analysis, ad-hoc exploration, when you want to inspect each download. |
+| **2. Scheduled (headless)** | Headless Playwright in a Cloud Run container, triggered per-term by Cloud Scheduler, upserting into BigQuery. No laptop required. | Recurring refresh into a warehouse; production pipelines; nightly dashboards. |
+
+[![Pipeline overview — animated, interactive Path 1 + scheduled Path 2 by @kate-wheatley](https://raw.githubusercontent.com/wan-huiyan/google-trends-browser-fetch/main/docs/pipeline-flow.gif?v=1)](https://raw.githubusercontent.com/wan-huiyan/google-trends-browser-fetch/main/docs/pipeline-pixel-animated.svg?v=1)
+
+**Terms per URL.** Path 1 allows up to five terms in one URL, so they share a scale. The Path 2 service uses one term per URL. The two paths carry separate copies of the stitching script; the Path 2 copy does not report the overlap and weekly errors. See [SKILL.md](plugins/google-trends-browser-fetch/SKILL.md) for Path 1 setup and the [scheduled service below](#scheduled-service-cloud-run-deployed-separately) for the headless Cloud Run service.
+
+<details>
+<summary><strong>Within Path 1: which driver fits my setup?</strong> (API keys, Bedrock/Vertex, Cursor — verified April 2026)</summary>
+
+The Anthropic-first-party "Claude in Chrome" extension has specific gating. If you hit a "not available" message, check the table below — then fall back to Browser MCP / chrome-devtools-mcp, which covers the gaps.
+
+| Your setup | Claude-in-Chrome? | What to use |
+|---|---|---|
+| Claude Code **CLI** (`claude --chrome`) + Pro/Max/Team/Enterprise plan | ✅ Yes — primary documented path | Claude-in-Chrome |
+| Claude Code **VS Code extension** + paid plan | ✅ Yes | Claude-in-Chrome |
+| Claude **desktop app** + paid plan | ✅ Yes (⚠️ [known conflict](https://github.com/anthropics/claude-code/issues/46869): if desktop + CLI both registered, desktop wins and CLI errors "extension not connected") | Claude-in-Chrome |
+| **Cursor / Windsurf / other IDEs** | ❌ No — Anthropic-specific extension | Browser MCP / chrome-devtools-mcp |
+| **Anthropic API key / console credits / pay-as-you-go** | ❌ Explicitly excluded from Claude-in-Chrome | Browser MCP / chrome-devtools-mcp |
+| **Bedrock / Vertex AI / Microsoft Foundry** | ❌ Explicitly excluded — [need separate claude.ai account](https://code.claude.com/docs/en/chrome) | Browser MCP, or a separate claude.ai account |
+| **Brave / Arc / other Chromium** browsers | ❌ Only Chrome + Edge supported | Install Chrome, or use a local Playwright script |
+| **WSL** (Windows Subsystem for Linux) | ❌ Not supported | Local Playwright script |
+
+Sources: [Claude Code Chrome docs](https://code.claude.com/docs/en/chrome), [claude.com/claude-for-chrome](https://claude.com/claude-for-chrome). Requirements verified April 2026 — check the official docs for the current state before assuming.
+
+</details>
 
 ### One-time Chrome setup before the first multi-file fetch
 
@@ -97,7 +144,7 @@ Chrome blocks the 2nd download from a site by default. Without this change, only
 
 Or, tighter: the first time Chrome blocks a download you'll see a small icon in the URL bar — click it and choose "Always allow trends.google.com to download multiple files".
 
-This applies to Path 1 (interactive) — Path 2 runs headless in a container and downloads to a writable directory inside the image.
+This applies to Path 1. Path 2 runs headless in a container and downloads to a writable directory inside the image.
 
 ### Cursor and other editors
 
@@ -107,7 +154,7 @@ Cursor doesn't have Anthropic's Claude-in-Chrome extension, but a generic browse
 
 **2. Install a browser MCP** (pick one):
 
-- **Recommended: [Browser MCP](https://browsermcp.io/)** — uses your signed-in Chrome session, so Google Trends rate limits don't bite on multi-chunk fetches.
+- **Recommended: [Browser MCP](https://browsermcp.io/)** — uses your signed-in Chrome session, which Google Trends rate-limits later than an anonymous one.
   1. Install the [Browser MCP Chrome extension](https://chromewebstore.google.com/detail/browser-mcp-automate-your/bjfgambnhccakkhmkepdoekmckoijdlc)
   2. Add to `.cursor/mcp.json` (or via `Cursor Settings → Tools → New MCP Server`):
      ```json
@@ -136,60 +183,27 @@ Cursor doesn't have Anthropic's Claude-in-Chrome extension, but a generic browse
 
 **3. Restart Cursor** and ask it to fetch Trends data — it'll pick up the skill and drive the browser through whichever MCP you installed. The scripts (`plan_chunks.py`, `stitch_daily.py`) are Python and work identically regardless of which browser-automation path you chose.
 
-### Attended or scheduled
+<img src="docs/readme/yarn.svg" width="100%" alt=""/>
 
-There are two paths. Both join overlapping files by median ratio; the difference is whether a person has to be at the laptop.
-
-| Path | What it is | When to use |
-|---|---|---|
-| **1. Interactive (attended)** | A signed-in Chrome session on your laptop, driven by an LLM or a local script. Drivers: Claude-in-Chrome, Browser MCP, chrome-devtools-mcp, or a local Playwright run. | One-off analysis, ad-hoc exploration, when you want to inspect each download. |
-| **2. Scheduled (headless)** | Headless Playwright in a Cloud Run container, triggered per-term by Cloud Scheduler, upserting into BigQuery. No laptop required. | Recurring refresh into a warehouse; production pipelines; nightly dashboards. |
-
-**Terms per URL.** Path 1 allows up to five terms in one URL, so they share a scale. The Path 2 service uses one term per URL. The two paths carry separate copies of the stitching script; the Path 2 copy does not report the overlap and weekly errors. See [SKILL.md](plugins/google-trends-browser-fetch/SKILL.md) for Path 1 setup and the [scheduled service below](#scheduled-service-cloud-run-deployed-separately) for the headless Cloud Run service.
-
-<details>
-<summary><strong>Within Path 1: which driver fits my setup?</strong> (API keys, Bedrock/Vertex, Cursor — verified April 2026)</summary>
-
-The Anthropic-first-party "Claude in Chrome" extension has specific gating. If you hit a "not available" message, check the table below — then fall back to Browser MCP / chrome-devtools-mcp, which covers the gaps.
-
-| Your setup | Claude-in-Chrome? | What to use |
-|---|---|---|
-| Claude Code **CLI** (`claude --chrome`) + Pro/Max/Team/Enterprise plan | ✅ Yes — primary documented path | Claude-in-Chrome |
-| Claude Code **VS Code extension** + paid plan | ✅ Yes | Claude-in-Chrome |
-| Claude **desktop app** + paid plan | ✅ Yes (⚠️ [known conflict](https://github.com/anthropics/claude-code/issues/46869): if desktop + CLI both registered, desktop wins and CLI errors "extension not connected") | Claude-in-Chrome |
-| **Cursor / Windsurf / other IDEs** | ❌ No — Anthropic-specific extension | Browser MCP / chrome-devtools-mcp |
-| **Anthropic API key / console credits / pay-as-you-go** | ❌ Explicitly excluded from Claude-in-Chrome | Browser MCP / chrome-devtools-mcp |
-| **Bedrock / Vertex AI / Microsoft Foundry** | ❌ Explicitly excluded — [need separate claude.ai account](https://code.claude.com/docs/en/chrome) | Browser MCP, or a separate claude.ai account |
-| **Brave / Arc / other Chromium** browsers | ❌ Only Chrome + Edge supported | Install Chrome, or use a local Playwright script |
-| **WSL** (Windows Subsystem for Linux) | ❌ Not supported | Local Playwright script |
-
-Sources: [Claude Code Chrome docs](https://code.claude.com/docs/en/chrome), [claude.com/claude-for-chrome](https://claude.com/claude-for-chrome). Requirements verified April 2026 — check the official docs for the current state before assuming.
-
-</details>
+<a id="path-2-scheduled-production-cloud-run--cloud-scheduler"></a>
 
 ## Scheduled service (Cloud Run, deployed separately)
 
 Path 2 is a separate service that you deploy yourself from a clone of this
 repository. **Installing the plugin or copying the skill folder does not include it.**
 
-> **Huge shoutout to [@kate-wheatley](https://github.com/kate-wheatley)**, who designed and built this entire path in [PR #1](https://github.com/wan-huiyan/google-trends-browser-fetch/pull/1) — promoting the skill from a one-off interactive workflow into a hands-off scheduled production pipeline. The 13-file service below is hers end to end: container, HTTP entrypoint, BQ upsert design, scheduling pattern, and all the env-driven configuration plumbing.
+> **Huge shoutout to [@kate-wheatley](https://github.com/kate-wheatley)**, who designed and built this entire path in [PR #1](https://github.com/wan-huiyan/google-trends-browser-fetch/pull/1) — promoting the skill from a one-off interactive workflow into a hands-off scheduled production pipeline. The 12-file service below is hers end to end: container, HTTP entrypoint, BQ upsert design, scheduling pattern, and all the env-driven configuration plumbing.
 
 > **And a big shoutout to [@omarelalfy567](https://github.com/omarelalfy567)**, who built the related-queries companion on top — a parallel Playwright scraper that pulls RISING + TOP related queries for every tracked term and upserts them to BigQuery as a sibling Cloud Run service. 4 files, ~1.2k lines, all the scraping logic his own.
 
-For unattended, scheduled scraping, the [`cloud-run-google-trends-scraper/`](cloud-run-google-trends-scraper/) directory ships a Cloud Run service that runs the same chunking + stitching pipeline inside a container with headless Playwright, then upserts results into BigQuery. Designed for one query term per invocation (one `q` per URL).
+For unattended, scheduled scraping, the [`cloud-run-google-trends-scraper/`](cloud-run-google-trends-scraper/) directory ships a Cloud Run service that runs the same chunking + stitching pipeline inside a container with headless Playwright, then upserts results into BigQuery. One Cloud Scheduler job per term calls the service URL and passes the term in a header.
 
-**What it gives you:**
+- **Two run modes.** `full` fetches an explicit `START_DATE` to `END_DATE`. `daily` (alias `incremental`) fetches a rolling lookback ending at `TRENDS_AS_OF_DATE` (or today, UTC), replaces those days in BigQuery and keeps the older history. A term seen for the first time gets its full history from `TRENDS_WEEKLY_START`.
+- **BigQuery tables.** Weekly reference, stitched daily series and stitching quality, created on the first run.
+- **Optional files.** The chunk CSVs, the stitched series and the quality JSON of every run, under `gs://<bucket>/runs/<RUN_ID>/`.
+- **Related queries.** A second Cloud Run service from the same image (`FUNCTION_TARGET=run_related_queries_job`) reads the tracked terms from `03_trends_daily`, takes a snapshot of the RISING and TOP related queries for each, and upserts to `05_related_queries`.
 
-- **HTTP entrypoint** (`run_trends_job`, Functions Framework) — Cloud Scheduler hits the service URL once per term, passing the term in a custom header (`X-Trends-Query-Term`).
-- **Two run modes**:
-  - `full` — explicit `START_DATE` / `END_DATE`, full refresh.
-  - `daily` (alias `incremental`) — rolling lookback ending at `TRENDS_AS_OF_DATE` (or today, UTC). BigQuery upserts new days without wiping history. First-seen terms get auto-backfilled from `TRENDS_WEEKLY_START` for full history.
-- **BigQuery sinks** — weekly reference, daily stitched, and stitching-quality tables (auto-created on first run).
-- **Optional GCS artifacts** — full per-run output (chunk CSVs, stitched daily, quality JSON) under `gs://<bucket>/runs/<RUN_ID>/`.
-- **Per-term parallelism** — run one Cloud Scheduler job per term; recommended `Cloud Run concurrency = 1` so per-request env overrides don't overlap.
-- **Related-queries companion service** — same image, second Cloud Run service (`FUNCTION_TARGET=run_related_queries_job`), built by [@omarelalfy567](https://github.com/omarelalfy567). Reads tracked terms from `03_trends_daily`, scrapes RISING + TOP related queries for each as a point-in-time Playwright snapshot, and upserts to `05_related_queries`. No extra term config needed.
-
-**Quick deploy** (full env reference in [`cloud-run-google-trends-scraper/.env.example`](cloud-run-google-trends-scraper/.env.example)):
+**Quick deploy** (the main settings are in [`cloud-run-google-trends-scraper/.env.example`](cloud-run-google-trends-scraper/.env.example)):
 
 ```bash
 cd cloud-run-google-trends-scraper
@@ -200,46 +214,50 @@ gcloud run deploy google-trends-scraper \
   --set-env-vars=PROJECT_ID=...,DATASET_ID=google_trends,TRENDS_GEO=GB,TRENDS_HL=en-GB
 ```
 
-Then create one Cloud Scheduler job per term, with HTTP target = the service URL and a custom header `X-Trends-Query-Term: <your term>`.
+Set `START_DATE` and `END_DATE` as well, or `TRENDS_RUN_MODE=daily`: with neither, the job stops. Then create one Cloud Scheduler job per term, with HTTP target = the service URL and a custom header `X-Trends-Query-Term: <your term>`.
 
-**When to use Path 2 vs Path 1:** use Path 2 when you need recurring data (e.g. nightly refresh into a warehouse for a BSTS pipeline). Use Path 1 for one-off interactive analysis where you want to inspect each step.
+<details>
+<summary><strong>Design choices worth calling out</strong> (4 in the main service, 3 in the related-queries companion)</summary>
 
-**Design highlights worth calling out** (all credit to [@kate-wheatley](https://github.com/kate-wheatley)):
+**Main service**, all credit to @kate-wheatley:
 
-- **Idempotent incremental refresh** — `daily` mode never wipes history; it computes a rolling lookback window long enough to satisfy the stitching algorithm's overlap requirements, then upserts only new days into BigQuery. This is the right primitive for a scheduled pipeline and is genuinely tricky to get right with chunked, normalised data.
-- **First-seen-term auto-backfill** — when a brand-new term appears in `TRENDS_TERMS` and has no rows in BQ, the service silently widens *that term's* window to a full historical backfill from `TRENDS_WEEKLY_START`, while existing terms stay on the cheap rolling lookback. New terms join the dataset without operator intervention.
-- **One-term-per-invocation, scheduler-friendly** — the per-request `X-Trends-Query-Term` header (with case-insensitive fallback aliases) lets a single Cloud Run service back N independent Cloud Scheduler jobs (one per term) with `concurrency=1` so per-request env overrides can't race.
-- **Dual table-id resolution** — every BQ table env var accepts either a fully-qualified `project.dataset.table` or a bare table id that combines with `PROJECT_ID` + `DATASET_ID`, so the same image works across dev/prod without rewrites.
-- **Pluggable weekly reference** — `STITCH_WEEKLY_REF_SOURCE=bq` lets the calibration step reuse a previously-loaded weekly table instead of re-downloading, reducing Trends rate-limit exposure on every run.
+- **Refreshes without wiping history.** The lookback window has to be long enough for the stitching overlaps; the service warns when it is under 35 days. Running it twice gives the same table. This is tricky to get right with data that arrives in chunks, each on its own scale.
+- **New terms fill themselves in.** A term in `TRENDS_TERMS` with no rows in BigQuery gets a full backfill from `TRENDS_WEEKLY_START`, while existing terms stay on the cheap rolling lookback.
+- **One term per call.** The `X-Trends-Query-Term` header (the name is matched in any case, and has aliases) lets one Cloud Run service back any number of Scheduler jobs. `concurrency=1` keeps the settings of two calls apart.
+- **Two ways to name a table.** Every BigQuery table variable takes either a full `project.dataset.table` or a bare table id that is combined with `PROJECT_ID` and `DATASET_ID`, so the same image works across dev and prod. With `STITCH_WEEKLY_REF_SOURCE=bq` the calibration step reads its weekly reference from the BigQuery table.
 
-**Design highlights (related-queries companion, all credit to [@omarelalfy567](https://github.com/omarelalfy567)):**
+**Related-queries companion**, all credit to @omarelalfy567:
 
-- **BQ-driven term discovery** — reads the tracked-term list from the existing `03_trends_daily` table rather than requiring separate configuration, so the related-queries service stays in sync with whatever terms the timeseries pipeline is already tracking. Zero operator overhead when terms are added or removed.
-- **Signed-in session reuse** — `create_storage_state.py` saves a Playwright auth session to JSON so the headless scraper can reuse a signed-in browser session across runs, substantially cutting the 429s that anonymous Cloud Run instances hit almost immediately on Trends.
-- **Single-session RISING + TOP** — both related-query tables are downloaded in one Playwright browser session per term; no second invocation needed, keeping the scraper fast and rate-limit-friendly.
+- **It finds its terms in BigQuery**, in the existing `03_trends_daily` table, so it needs no list of its own when terms are added or removed.
+- **It can reuse a signed-in session.** `create_storage_state.py` saves a Playwright session to JSON (`TRENDS_STORAGE_STATE`), which cuts the 429 rate limits that anonymous Cloud Run sessions meet on Trends almost at once.
+- **RISING and TOP in one browser session per term**, as one CSV, with no second call.
 
-**Path 2 — Cloud Run service** (under [`cloud-run-google-trends-scraper/`](cloud-run-google-trends-scraper/), all by [@kate-wheatley](https://github.com/kate-wheatley)):
+</details>
 
-- **`main.py`** — Functions Framework HTTP entrypoint (`run_trends_job`); parses env / headers, dispatches per-term pipeline runs, drives `full` vs `daily` modes, handles GCS artifact upload.
-- **`fetch_playwright.py`** — headless Playwright driver that navigates Trends, plans clicks, downloads chunk CSVs, retries on rate-limit / captcha, and persists each download with provenance.
-- **`plan_chunks.py`** / **`stitch_daily.py`** — the service's own copies of the chunking and stitching scripts, so the image is self-contained.
-- **`bq_reference_weekly.py`** — loads / refreshes the weekly-reference table in BigQuery; supports the `STITCH_WEEKLY_REF_SOURCE=bq` calibration mode so subsequent runs don't have to re-download it.
-- **`bq_run_outputs.py`** — idempotent upsert of `trends_daily` and `stitch_quality` into BigQuery; auto-creates tables on first run, never wipes history.
-- **`terms_input.py`** — resolves `TRENDS_TERMS` (CSV string or JSON array) and per-request `X-Trends-Query-Term` header; enforces one-`q`-per-URL.
-- **`Dockerfile`**, **`requirements.txt`**, **`project.toml`**, **`.env.example`**, **`.dockerignore`** — container build, deps, Functions Framework manifest, full env reference, and a sane ignore list for source uploads.
+<details>
+<summary><strong>What each file does</strong> (all 16 in <code>cloud-run-google-trends-scraper/</code>)</summary>
 
-**Related-queries companion** (by [@omarelalfy567](https://github.com/omarelalfy567)):
+| File | What it does |
+|---|---|
+| `main.py` | HTTP entrypoint (`run_trends_job`, Functions Framework): reads the settings and the term header, runs one term at a time in `full` or `daily` mode, uploads the files to GCS |
+| `fetch_playwright.py` | Headless browser: opens Trends, downloads the weekly reference and the chunk CSVs, retries on rate limits and captchas |
+| `plan_chunks.py`, `stitch_daily.py` | The service's own copies of the planning and stitching scripts, so the image is self-contained |
+| `bq_reference_weekly.py` | Loads the weekly reference into BigQuery and reads it back for `STITCH_WEEKLY_REF_SOURCE=bq` |
+| `bq_run_outputs.py` | Upserts the daily series and the stitching quality into BigQuery |
+| `terms_input.py` | Reads `TRENDS_TERMS` (comma-separated or a JSON array) or `QUERY_TERM`, and hands over one term at a time |
+| `Dockerfile`, `requirements.txt`, `project.toml`, `.env.example`, `.dockerignore` | Container build, dependencies, Functions Framework settings, an example of the main settings, files left out of the upload |
+| `main_related.py` | HTTP entrypoint of the related-queries companion (`run_related_queries_job`) |
+| `fetch_related_queries.py` | Headless browser: one CSV per term with both RISING and TOP; no chunking or stitching |
+| `bq_related_queries.py` | Upserts the related queries; creates the table on the first run |
+| `create_storage_state.py` | Saves a signed-in session for the related-queries companion |
 
-- **`main_related.py`** — Cloud Run HTTP entrypoint (`run_related_queries_job`); reads tracked terms from `03_trends_daily`, runs the Playwright scraper for each, and upserts to `05_related_queries`. Deploy alongside `main.py` with `FUNCTION_TARGET=run_related_queries_job` on a separate Cloud Run service.
-- **`fetch_related_queries.py`** — headless Playwright driver that opens the classic Explore URL per term and downloads both RISING and TOP related-queries tables as a single CSV per term. No chunking or stitching — it's a point-in-time snapshot.
-- **`bq_related_queries.py`** — upserts related-queries rows into `05_related_queries`; auto-creates the table on first run.
-- **`create_storage_state.py`** — saves a signed-in Playwright session to JSON (`TRENDS_STORAGE_STATE`) for reuse across runs, reducing 429 rate limits on anonymous headless sessions.
+</details>
+
+<img src="docs/readme/yarn.svg" width="100%" alt=""/>
 
 ## Who built what
 
-The skill works two ways. **Path 1 — interactive (attended):** you + an LLM + Chrome on your laptop, for one-off analysis. **Path 2 — scheduled (headless):** Cloud Scheduler + Cloud Run + BigQuery, for hands-off nightly refreshes into a warehouse (designed and built by [@kate-wheatley](https://github.com/kate-wheatley)), plus a related-queries companion by [@omarelalfy567](https://github.com/omarelalfy567).
-
-[![Pipeline overview — animated, interactive Path 1 + scheduled Path 2 by @kate-wheatley](https://raw.githubusercontent.com/wan-huiyan/google-trends-browser-fetch/main/docs/pipeline-flow.gif?v=1)](https://raw.githubusercontent.com/wan-huiyan/google-trends-browser-fetch/main/docs/pipeline-pixel-animated.svg?v=1)
+[@kate-wheatley](https://github.com/kate-wheatley) designed and built Path 2. She was also the first to fix a bug that scaled the third file, and every file after it, twice; version 2.0.0 of the main script follows her fix. [@omarelalfy567](https://github.com/omarelalfy567) built the related-queries companion.
 
 <div align="center">
 
@@ -256,8 +274,9 @@ The skill works two ways. **Path 1 — interactive (attended):** you + an LLM + 
 - Does not get round Google's rate limits. Expect captchas in anonymous sessions.
 - A series that fits well can still be a poor covariate. Category searches are
   usually independent of one brand's promotions; brand searches usually are not.
-- Joins accumulate: the longer the chain, the more the level can drift. Use a
-  weekly reference for long ranges.
+- Joins accumulate: the longer the chain, the more the level can drift. For a
+  long range, add a weekly reference: the weekly error then shows you the drift, but
+  the script does not remove it.
 - A browser download can break when Google changes the page.
 
 ## Related
@@ -268,29 +287,16 @@ The skill works two ways. **Path 1 — interactive (attended):** you + an LLM + 
 
 ## Dependencies
 
-**Shared (both paths):**
-
-| | Required? | If missing |
-|---|---|---|
-| Python 3.9+ with pandas + numpy | Yes, for stitching | Daily stitching does not work |
-| matplotlib | Only to redraw the demo image | |
-| One run mode (Path 1 attended Chrome, OR Path 2 Cloud Run) | One required | Can't fetch — pick whichever fits your workflow |
-
-**Path 1 — interactive (attended Chrome):**
-
-| | Required? | If missing |
-|---|---|---|
-| Local Chrome or Edge | Yes | Brave/Arc/Firefox not supported by Claude-in-Chrome; fall back to a local Playwright script |
-| A driver: Claude-in-Chrome / Browser MCP / chrome-devtools-mcp / local Playwright | One required | See the [driver table](#attended-or-scheduled) above |
-| Signed-in Google account in the browser | Strongly recommended | Anonymous sessions rate-limit faster |
-
-**Path 2 — scheduled (headless Cloud Run):**
-
-| | Required? | If missing |
-|---|---|---|
-| GCP project with Cloud Run + Cloud Scheduler enabled | Yes | Path 2 won't deploy |
-| BigQuery dataset (one for `weekly_reference`, `trends_daily`, `stitch_quality`) | Yes | Service runs but has nowhere to upsert; tables are auto-created on first run |
-| GCS bucket | Optional | Without it, per-run chunk CSVs and quality JSON aren't archived (the BQ tables still get the final stitched output) |
-| Cookie injection for signed-in headless | Optional | Anonymous container sessions hit rate limits sooner; for high-volume term lists, mount a Google session
+| For | What | Required? | If missing |
+|---|---|---|---|
+| Joining | Python 3.9+ with pandas + numpy | Yes | Daily stitching does not work |
+| Redrawing the charts here | matplotlib | Optional | |
+| Path 1 | Local Chrome or Edge | Yes | Brave/Arc/Firefox not supported by Claude-in-Chrome; fall back to a local Playwright script |
+| Path 1 | A driver: Claude-in-Chrome / Browser MCP / chrome-devtools-mcp / local Playwright | One of them | See the [driver table](#attended-or-scheduled) above |
+| Path 1 | Signed-in Google account in the browser | Strongly recommended | Anonymous sessions rate-limit faster |
+| Path 2 | GCP project with Cloud Run + Cloud Scheduler enabled | Yes | Path 2 won't deploy |
+| Path 2 | BigQuery dataset | Yes | Service runs but has nowhere to upsert |
+| Path 2 | GCS bucket | Optional | Per-run chunk CSVs and quality JSON aren't kept (BigQuery still gets the final series) |
+| Path 2, related queries | A saved signed-in session (`TRENDS_STORAGE_STATE`) | Optional | Anonymous container sessions hit rate limits sooner |
 
 History and credits: [CHANGELOG.md](CHANGELOG.md). Licence: [MIT](LICENSE) © 2026 Huiyan Wan
